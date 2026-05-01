@@ -1,0 +1,208 @@
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local char = player.Character or player.CharacterAdded:Wait()
+local hrp = char:WaitForChild("HumanoidRootPart")
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+gui.ResetOnSpawn = false
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 260, 0, 260)
+frame.Position = UDim2.new(0.5, -130, 0.5, -130)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.Active = true
+frame.Draggable = true
+
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+-- TITLE
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1,0,0,40)
+title.Text = "Fly System"
+title.BackgroundColor3 = Color3.fromRGB(25,25,25)
+title.TextColor3 = Color3.new(1,1,1)
+title.TextScaled = true
+
+Instance.new("UICorner", title).CornerRadius = UDim.new(0, 12)
+
+-- ❌ CLOSE BUTTON (CIRCLE)
+local closeBtn = Instance.new("TextButton", frame)
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -35, 0, 5)
+closeBtn.Text = "X"
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.TextScaled = true
+closeBtn.ZIndex = 2
+
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(1, 0)
+
+closeBtn.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
+
+-- STYLE FUNCTION
+local function style(obj)
+	obj.BackgroundColor3 = Color3.fromRGB(45,45,45)
+	obj.TextColor3 = Color3.new(1,1,1)
+	Instance.new("UICorner", obj).CornerRadius = UDim.new(0, 10)
+end
+
+-- BUTTONS
+local flyBtn = Instance.new("TextButton", frame)
+flyBtn.Size = UDim2.new(0.8,0,0,40)
+flyBtn.Position = UDim2.new(0.1,0,0,50)
+flyBtn.Text = "Fly: OFF"
+style(flyBtn)
+
+local speedBox = Instance.new("TextBox", frame)
+speedBox.Size = UDim2.new(0.8,0,0,35)
+speedBox.Position = UDim2.new(0.1,0,0,100)
+speedBox.Text = "Speed: 50"
+style(speedBox)
+
+local noclipBtn = Instance.new("TextButton", frame)
+noclipBtn.Size = UDim2.new(0.8,0,0,40)
+noclipBtn.Position = UDim2.new(0.1,0,0,150)
+noclipBtn.Text = "Noclip: OFF"
+style(noclipBtn)
+
+-- CREDIT
+local credit = Instance.new("TextLabel", frame)
+credit.Size = UDim2.new(1,0,0,30)
+credit.Position = UDim2.new(0,0,1,-30)
+credit.Text = "Ronaldofake898"
+credit.BackgroundTransparency = 1
+credit.TextColor3 = Color3.fromRGB(200,200,200)
+credit.TextScaled = true
+
+-- VARIABLES
+local flying = false
+local noclip = false
+local speed = 50
+local bv
+local flyConnection
+local noclipConnection
+local originalCollisions = {}
+
+local direction = Vector3.zero
+local vertical = 0
+
+-- MOVEMENT
+UIS.InputBegan:Connect(function(i,g)
+	if g then return end
+	if i.KeyCode == Enum.KeyCode.W then direction += Vector3.new(0,0,-1)
+	elseif i.KeyCode == Enum.KeyCode.S then direction += Vector3.new(0,0,1)
+	elseif i.KeyCode == Enum.KeyCode.A then direction += Vector3.new(-1,0,0)
+	elseif i.KeyCode == Enum.KeyCode.D then direction += Vector3.new(1,0,0)
+	elseif i.KeyCode == Enum.KeyCode.Space then vertical = 1
+	elseif i.KeyCode == Enum.KeyCode.LeftShift then vertical = -1
+	end
+end)
+
+UIS.InputEnded:Connect(function(i)
+	if i.KeyCode == Enum.KeyCode.W then direction -= Vector3.new(0,0,-1)
+	elseif i.KeyCode == Enum.KeyCode.S then direction -= Vector3.new(0,0,1)
+	elseif i.KeyCode == Enum.KeyCode.A then direction -= Vector3.new(-1,0,0)
+	elseif i.KeyCode == Enum.KeyCode.D then direction -= Vector3.new(1,0,0)
+	elseif i.KeyCode == Enum.KeyCode.Space or i.KeyCode == Enum.KeyCode.LeftShift then vertical = 0
+	end
+end)
+
+-- FLY
+flyBtn.MouseButton1Click:Connect(function()
+	flying = not flying
+	flyBtn.Text = flying and "Fly: ON" or "Fly: OFF"
+
+	if flying then
+		bv = Instance.new("BodyVelocity")
+		bv.MaxForce = Vector3.new(9e9,9e9,9e9)
+		bv.Parent = hrp
+
+		flyConnection = RunService.RenderStepped:Connect(function()
+			if bv then
+				local cam = workspace.CurrentCamera
+				local move = cam.CFrame:VectorToWorldSpace(direction)
+
+				local final = Vector3.zero
+				if move.Magnitude > 0 then
+					final += move.Unit
+				end
+
+				final += Vector3.new(0, vertical, 0)
+
+				if final.Magnitude > 0 then
+					bv.Velocity = final.Unit * speed
+				else
+					bv.Velocity = Vector3.zero
+				end
+			end
+		end)
+	else
+		if flyConnection then flyConnection:Disconnect() flyConnection=nil end
+		if bv then bv:Destroy() bv=nil end
+	end
+end)
+
+-- NOCLIP
+noclipBtn.MouseButton1Click:Connect(function()
+	noclip = not noclip
+	noclipBtn.Text = noclip and "Noclip: ON" or "Noclip: OFF"
+
+	if noclip then
+		noclipConnection = RunService.Stepped:Connect(function()
+			if char then
+				for _, part in ipairs(char:GetDescendants()) do
+					if part:IsA("BasePart") then
+						if originalCollisions[part] == nil then
+							originalCollisions[part] = part.CanCollide
+						end
+						part.CanCollide = false
+					end
+				end
+			end
+		end)
+	else
+		if noclipConnection then noclipConnection:Disconnect() noclipConnection=nil end
+
+		for part, state in pairs(originalCollisions) do
+			if part and part.Parent then
+				part.CanCollide = state
+			end
+		end
+
+		originalCollisions = {}
+	end
+end)
+
+-- SPEED
+speedBox.FocusLost:Connect(function()
+	local num = tonumber(speedBox.Text:match("%d+"))
+	if num then
+		speed = num
+		speedBox.Text = "Speed: "..num
+	else
+		speedBox.Text = "Speed: "..speed
+	end
+end)
+
+-- RESPAWN FIX
+player.CharacterAdded:Connect(function(newChar)
+	char = newChar
+	hrp = char:WaitForChild("HumanoidRootPart")
+
+	flying = false
+	noclip = false
+	flyBtn.Text = "Fly: OFF"
+	noclipBtn.Text = "Noclip: OFF"
+
+	if flyConnection then flyConnection:Disconnect() flyConnection=nil end
+	if noclipConnection then noclipConnection:Disconnect() noclipConnection=nil end
+	if bv then bv:Destroy() bv=nil end
+
+	originalCollisions = {}
+end)
